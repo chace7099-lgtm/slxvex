@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Slxvex — OSINT Directory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#0f1419;--panel:#171e26;--line:#26313c;--text:#dbe3e8;--mute:#8393a0;--acc:#e3a857;--acc-ink:#1a1204;--bad:#ef8a80;--ok:#7fd1a8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque","IBM Plex Sans",sans-serif;margin:0;letter-spacing:-.01em}
+button,input,textarea,select{font:inherit;color:inherit}
+input,textarea,select{background:#0c1116;border:1px solid var(--line);border-radius:6px;padding:.6rem .7rem;width:100%}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:.55rem .9rem}
+button.go{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:500}
+button.ghost{background:none}
+button:hover{border-color:var(--mute)}
+.mono{font-family:"IBM Plex Mono",monospace;font-size:13px}
+.hidden{display:none!important}
+.muted{color:var(--mute)}
+/* auth */
+#auth{min-height:100vh;display:grid;place-items:center;padding:1.5rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1.6rem;width:100%;max-width:380px;display:grid;gap:.8rem}
+.card h1{font-size:2rem}
+.msg{min-height:1.3em;font-size:13px}
+/* app */
+header{display:flex;align-items:center;gap:1rem;padding:.8rem 1.2rem;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;padding-top:calc(.8rem + env(safe-area-inset-top,0px))}
+header h1{font-size:1.25rem;flex:0 0 auto}
+nav{display:flex;gap:.3rem;flex:1;overflow-x:auto}
+nav button{border:0;background:none;color:var(--mute);border-radius:6px}
+nav button[aria-selected=true]{background:var(--panel);color:var(--text);box-shadow:inset 0 -2px var(--acc)}
+main{max-width:1100px;margin:0 auto;padding:1.2rem}
+.row{display:flex;gap:.6rem;flex-wrap:wrap}
+.row>input{flex:1;min-width:180px}.row>select{width:auto}
+pre{background:#0c1116;border:1px solid var(--line);border-radius:6px;padding:.9rem;overflow:auto;max-height:60vh;margin:.8rem 0 0;white-space:pre-wrap;word-break:break-word}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.7rem;margin-top:.8rem}
+.grid a{display:block;padding:.8rem;border:1px solid var(--line);border-radius:8px;color:var(--text);text-decoration:none;background:var(--panel)}
+.grid a:hover{border-color:var(--acc)}
+.grid small{color:var(--mute);display:block}
+/* notes */
+.notes{display:grid;grid-template-columns:260px 1fr;gap:1rem;min-height:65vh}
+.list{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:70vh;background:var(--panel)}
+.list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.list button[aria-current=true]{background:#0c1116;box-shadow:inset 3px 0 var(--acc)}
+.list small{display:block;color:var(--mute)}
+.editor{display:grid;grid-template-rows:auto 1fr auto;gap:.6rem}
+.editor textarea{resize:none;min-height:50vh;line-height:1.6}
+.hist{list-style:none;padding:0;margin:.8rem 0 0;display:grid;gap:.4rem}
+.hist li{display:flex;gap:.8rem;align-items:center;padding:.5rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.hist li span:last-child{margin-left:auto}
+@media(max-width:700px){.notes{grid-template-columns:1fr}.list{max-height:200px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="auth">
+  <div class="card">
+    <h1>Slxvex</h1>
+    <p class="muted" style="margin:0">Sign in to your research workspace. Your notes and history are private to your account.</p>
+    <label>Email<input id="em" type="email" autocomplete="email"></label>
+    <label>Password<input id="pw" type="password" autocomplete="current-password" minlength="8"></label>
+    <button class="go" id="signin">Sign in</button>
+    <button class="ghost" id="signup">Create account</button>
+    <div class="msg" id="amsg" role="status"></div>
+  </div>
+</section>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <header>
+    <h1>Slxvex</h1>
+    <nav role="tablist" id="tabs">
+      <button role="tab" data-t="tools" aria-selected="true">Lookups</button>
+      <button role="tab" data-t="dir" aria-selected="false">Directory</button>
+      <button role="tab" data-t="notes" aria-selected="false">Notes</button>
+      <button role="tab" data-t="hist" aria-selected="false">History</button>
+    </nav>
+    <span class="muted mono" id="who"></span>
+    <button class="ghost" id="out">Sign out</button>
+  </header>
+  <main>
+    <section id="tools">
+      <h2>Lookups</h2>
+      <p class="muted">Free, keyless public APIs. Queries run from your browser and are saved to your private history.</p>
+      <div class="row">
+        <select id="tool"></select>
+        <input id="q" placeholder="" autocomplete="off">
+        <button class="go" id="run">Run lookup</button>
+      </div>
+      <pre id="res" class="mono muted">Results appear here.</pre>
+      <div class="row" style="margin-top:.6rem"><button id="tonote" class="hidden">Save result to a new note</button></div>
+    </section>
+
+    <section id="dir" class="hidden">
+      <h2>Directory</h2>
+      <input id="dq" placeholder="Filter resources" style="margin-top:.6rem">
+      <div class="grid" id="dgrid"></div>
+    </section>
+
+    <section id="notes" class="hidden">
+      <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><h2>Notes</h2><button class="go" id="newnote">New note</button></div>
+      <div class="notes">
+        <div class="list" id="nlist"></div>
+        <div class="editor" id="ned">
+          <input id="ntitle" placeholder="Title">
+          <textarea id="nbody" placeholder="Write your findings here"></textarea>
+          <div class="row"><span class="muted" id="nstat">Saved</span><button class="ghost" id="ndel" style="margin-left:auto">Delete note</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="hist" class="hidden">
+      <div class="row" style="justify-content:space-between"><h2>History</h2><button class="ghost" id="hclear">Clear history</button></div>
+      <ul class="hist" id="hlist"></ul>
+    </section>
+  </main>
+</div>
+
+<script>
+// ====== CONFIG: paste your Supabase project values ======
+const SUPABASE_URL = "https://szwfcatdxhexmydffeuq.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = "sb_publishable_0odLdXduD7dWMkKj0BltRg_mflA-tcR";
+
+// ====== DIRECTORY: paste your own resources here ======
+const DIRECTORY = [
+  {n:"Wayback Machine",u:"https://web.archive.org",d:"Archived copies of web pages"},
+  {n:"crt.sh",u:"https://crt.sh",d:"Certificate transparency search"},
+  {n:"ICANN Lookup",u:"https://lookup.icann.org",d:"Registration data lookup"},
+  {n:"Shodan",u:"https://www.shodan.io",d:"Internet-connected device search"},
+  {n:"Censys Search",u:"https://search.censys.io",d:"Hosts and certificates"},
+  {n:"URLScan",u:"https://urlscan.io",d:"Website scanning and snapshots"},
+  {n:"VirusTotal",u:"https://www.virustotal.com",d:"File, URL, domain reputation"},
+  {n:"OSINT Framework",u:"https://osintframework.com",d:"Tool index by category"},
+  {n:"Have I Been Pwned",u:"https://haveibeenpwned.com",d:"Check your own breach exposure"}
+];
+
+// ====== LOOKUPS: keyless, CORS-enabled APIs ======
+const TOOLS = {
+  dns:{label:"DNS records (Google DoH)",ph:"example.com",run:async q=>{
+    const out={};for(const t of ["A","AAAA","MX","NS","TXT"]){
+      out[t]=(await j(`https://dns.google/resolve?name=${encodeURIComponent(q)}&type=${t}`)).Answer||[];}
+    return out;}},
+  rdap:{label:"Domain registration (RDAP)",ph:"example.com",run:q=>j(`https://rdap.org/domain/${encodeURIComponent(q)}`)},
+  ip:{label:"IP geolocation and ASN",ph:"8.8.8.8",run:q=>j(`https://ipwho.is/${encodeURIComponent(q)}`)},
+  wb:{label:"Wayback snapshot",ph:"https://example.com",run:q=>j(`https://archive.org/wayback/available?url=${encodeURIComponent(q)}`)},
+  gh:{label:"GitHub public profile",ph:"username",run:q=>j(`https://api.github.com/users/${encodeURIComponent(q)}`)}
+};
+async function j(u){const r=await fetch(u,{referrerPolicy:"no-referrer"});if(!r.ok)throw new Error(`Service returned ${r.status}`);return r.json();}
+
+const $=id=>document.getElementById(id);
+const configured=!SUPABASE_URL.startsWith("YOUR_");
+const sb=configured?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+let user=null,notes=[],cur=null,timer=null,lastResult="";
+
+/* ---------- auth ---------- */
+function amsg(t,bad=true){$("amsg").textContent=t;$("amsg").style.color=bad?"var(--bad)":"var(--ok)";}
+async function auth(kind){
+  if(!sb)return amsg("Add your Supabase URL and key in the config block first.");
+  const email=$("em").value.trim(),password=$("pw").value;
+  if(!email||password.length<8)return amsg("Enter an email and a password of at least 8 characters.");
+  const {data,error}=kind==="in"?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
+  if(error)return amsg(error.message);
+  if(kind==="up"&&!data.session)return amsg("Account created. Check your email to confirm, then sign in.",false);
+}
+$("signin").onclick=()=>auth("in");
+$("signup").onclick=()=>auth("up");
+$("pw").onkeydown=e=>{if(e.key==="Enter")auth("in")};
+$("out").onclick=()=>sb.auth.signOut();
+function show(session){
+  user=session?.user||null;
+  $("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);
+  if(user){$("who").textContent=user.email;loadNotes();loadHist();}
+  else{notes=[];cur=null;$("res").textContent="Results appear here.";$("em").value=$("pw").value="";}
+}
+if(sb){sb.auth.getSession().then(({data})=>show(data.session));sb.auth.onAuthStateChange((_e,s)=>show(s));}
+else amsg("Setup needed: add your Supabase URL and key in the config block.");
+
+/* ---------- tabs ---------- */
+$("tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b===e.target));
+  ["tools","dir","notes","hist"].forEach(s=>$(s).classList.toggle("hidden",s!==t));};
+
+/* ---------- lookups ---------- */
+for(const [k,v] of Object.entries(TOOLS)){$("tool").add(new Option(v.label,k));}
+const setPh=()=>$("q").placeholder=TOOLS[$("tool").value].ph;setPh();$("tool").onchange=setPh;
+async function run(){
+  const k=$("tool").value,q=$("q").value.trim();if(!q)return;
+  $("res").className="mono";$("res").textContent="Working…";$("tonote").classList.add("hidden");
+  try{
+    const data=await TOOLS[k].run(q);
+    lastResult=`${TOOLS[k].label}: ${q}\n\n${JSON.stringify(data,null,2)}`;
+    $("res").textContent=JSON.stringify(data,null,2);$("tonote").classList.remove("hidden");
+    await sb.from("history").insert({tool:k,query:q});loadHist();
+  }catch(err){$("res").textContent=`Lookup failed: ${err.message}. Check the input and try again.`;}
+}
+$("run").onclick=run;$("q").onkeydown=e=>{if(e.key==="Enter")run()};
+$("tonote").onclick=async()=>{await newNote(lastResult.split("\n")[0],lastResult);document.querySelector('[data-t=notes]').click();};
+
+/* ---------- directory ---------- */
+function drawDir(){
+  const f=$("dq").value.toLowerCase(),g=$("dgrid");g.textContent="";
+  DIRECTORY.filter(x=>(x.n+x.d).toLowerCase().includes(f)).forEach(x=>{
+    const a=document.createElement("a");a.href=x.u;a.target="_blank";a.rel="noopener noreferrer";
+    const s=document.createElement("strong");s.textContent=x.n;const m=document.createElement("small");m.textContent=x.d;
+    a.append(s,m);g.append(a);});
+}
+$("dq").oninput=drawDir;drawDir();
+
+/* ---------- notes (private via row-level security) ---------- */
+async function loadNotes(){
+  const {data,error}=await sb.from("notes").select("*").order("updated_at",{ascending:false});
+  if(error)return;notes=data;if(!cur||!notes.find(n=>n.id===cur))cur=notes[0]?.id||null;drawNotes();
+}
+function drawNotes(){
+  const l=$("nlist");l.textContent="";
+  if(!notes.length){const p=document.createElement("p");p.className="muted";p.style.padding=".8rem";p.textContent="No notes yet. Create one to start.";l.append(p);}
+  notes.forEach(n=>{const b=document.createElement("button");b.setAttribute("aria-current",n.id===cur);
+    const t=document.createElement("span");t.textContent=n.title||"Untitled";
+    const s=document.createElement("small");s.textContent=new Date(n.updated_at).toLocaleString();
+    b.append(t,s);b.onclick=()=>{cur=n.id;drawNotes();};l.append(b);});
+  const n=notes.find(x=>x.id===cur);$("ned").classList.toggle("hidden",!n);
+  if(n){$("ntitle").value=n.title;$("nbody").value=n.body;$("nstat").textContent="Saved";}
+}
+async function newNote(title="Untitled",body=""){
+  const {data,error}=await sb.from("notes").insert({title,body}).select().single();
+  if(!error){notes.unshift(data);cur=data.id;drawNotes();}
+}
+$("newnote").onclick=()=>newNote();
+function queueSave(){
+  $("nstat").textContent="Saving…";clearTimeout(timer);
+  timer=setTimeout(async()=>{
+    const n=notes.find(x=>x.id===cur);if(!n)return;
+    n.title=$("ntitle").value;n.body=$("nbody").value;n.updated_at=new Date().toISOString();
+    const {error}=await sb.from("notes").update({title:n.title,body:n.body,updated_at:n.updated_at}).eq("id",n.id);
+    $("nstat").textContent=error?"Save failed. Check your connection.":"Saved";
+  },600);
+}
+$("ntitle").oninput=queueSave;$("nbody").oninput=queueSave;
+$("ndel").onclick=async()=>{
+  if(!cur||!confirm("Delete this note? This can't be undone."))return;
+  await sb.from("notes").delete().eq("id",cur);notes=notes.filter(n=>n.id!==cur);cur=notes[0]?.id||null;drawNotes();
+};
+
+/* ---------- history (private) ---------- */
+async function loadHist(){
+  const {data}=await sb.from("history").select("*").order("created_at",{ascending:false}).limit(50);
+  const l=$("hlist");l.textContent="";
+  if(!data?.length){const li=document.createElement("li");li.className="muted";li.textContent="No lookups yet.";l.append(li);return;}
+  data.forEach(h=>{const li=document.createElement("li");
+    const a=document.createElement("span");a.className="mono";a.textContent=TOOLS[h.tool]?.label||h.tool;
+    const b=document.createElement("span");b.textContent=h.query;
+    const c=document.createElement("span");c.className="muted";c.textContent=new Date(h.created_at).toLocaleString();
+    const r=document.createElement("button");r.className="ghost";r.textContent="Run again";
+    r.onclick=()=>{$("tool").value=h.tool;setPh();$("q").value=h.query;document.querySelector('[data-t=tools]').click();run();};
+    li.append(a,b,c,r);l.append(li);});
+}
+$("hclear").onclick=async()=>{if(confirm("Clear all your lookup history?")){await sb.from("history").delete().eq("user_id",user.id);loadHist();}};
+</script>
+</body>
+</html>
