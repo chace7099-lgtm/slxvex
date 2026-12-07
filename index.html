@@ -155,7 +155,7 @@ const TOOLS = {
 async function j(u){const r=await fetch(u,{referrerPolicy:"no-referrer"});if(!r.ok)throw new Error(`Service returned ${r.status}`);return r.json();}
 
 const $=id=>document.getElementById(id);
-const SUPABASE_URL = "https://abcdefgh.supabase.co";.startsWith("YOUR_");
+const configured=!SUPABASE_URL.startsWith("YOUR_");
 const sb=configured?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 let user=null,notes=[],cur=null,timer=null,lastResult="";
 
